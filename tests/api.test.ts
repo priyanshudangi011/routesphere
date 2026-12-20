@@ -53,6 +53,45 @@ describe('RouteSphere HTTP API with PostgreSQL',()=>{
     await http.post('/api/v1/auth/refresh').set('Cookie',session.cookie).set('Origin',origin).expect(401);
     await http.get('/api/v1/auth/me').set('Authorization','Bearer '+rotated.body.token).expect(401);
   });
+  it('isolates warehouse queues and applies an approved loading action once',async()=>{
+    const warehouse=await auth('WAREHOUSE_OPERATOR');
+    const {body:{user}}=await http.get('/api/v1/auth/me').set('Authorization',warehouse.bearer).expect(200);
+    const owned=await db.customer.findFirstOrThrow({where:{tenantId:user.tenantId}});
+    const trackingNo='RS-'+randomUUID().slice(0,8).toUpperCase();
+    const item=await db.shipment.create({data:{
+      tenantId:user.tenantId,trackingNo,title:'Warehouse integration test',pickup:'Verification dock',destination:'Verification stop',
+      weightKg:10,volumeM3:1,priority:'STANDARD',customerId:owned.id,warehouseId:user.warehouseId,dueAt:new Date(Date.now()+60_000),
+    }});
+    let turnId:string|undefined;
+    try{
+      const foreign=await db.shipment.findFirstOrThrow({where:{tenantId:{not:user.tenantId}}});
+      await http.get('/api/v1/warehouse/queues/receiving').set('Authorization',customer.bearer).expect(403);
+      await http.post('/api/v1/warehouse/shipments/'+foreign.id+'/receive').set('Authorization',warehouse.bearer).send({}).expect(404);
+      await http.post('/api/v1/warehouse/shipments/'+item.id+'/load').set('Authorization',warehouse.bearer).send({}).expect(409);
+      await http.post('/api/v1/shipments/'+item.id+'/status').set('Authorization',warehouse.bearer).send({status:'READY_FOR_DISPATCH'}).expect(403);
+      await http.post('/api/v1/warehouse/shipments/'+item.id+'/receive').set('Authorization',warehouse.bearer).send({}).expect(204);
+      await http.post('/api/v1/warehouse/shipments/'+item.id+'/receive').set('Authorization',warehouse.bearer).send({}).expect(204);
+      const loading=await http.get('/api/v1/warehouse/queues/loading').set('Authorization',warehouse.bearer).expect(200);
+      expect(loading.body.data.some((row:{id:string})=>row.id===item.id)).toBe(true);
+      await http.post('/api/v1/assistant/messages').set('Authorization',warehouse.bearer).send({question:'Load '+trackingNo}).expect(201);
+      const history=await http.get('/api/v1/assistant/history').set('Authorization',warehouse.bearer).expect(200);
+      const turn=history.body.data.find((row:{question:string})=>row.question==='Load '+trackingNo);
+      turnId=turn.id;
+      expect(turn.action).toBe('PENDING');
+      expect(turn.citations[0].id).toBe(item.id);
+      expect((await db.shipment.findUniqueOrThrow({where:{id:item.id}})).status).toBe('CREATED');
+      const decisions=await Promise.all([1,2].map(()=>http.post('/api/v1/assistant/actions/'+turn.id)
+        .set('Authorization',warehouse.bearer).send({decision:'approve'})));
+      expect(decisions.map(result=>result.status).sort()).toEqual([204,409]);
+      expect((await db.shipment.findUniqueOrThrow({where:{id:item.id}})).status).toBe('READY_FOR_DISPATCH');
+      expect(await db.outbox.count({where:{tenantId:user.tenantId,resourceId:item.id}})).toBe(2);
+    } finally {
+      if(turnId)await db.assistantTurn.deleteMany({where:{id:turnId,tenantId:user.tenantId,userId:user.id}});
+      await db.outbox.deleteMany({where:{tenantId:user.tenantId,resourceId:item.id}});
+      await db.statusEvent.deleteMany({where:{tenantId:user.tenantId,shipmentId:item.id}});
+      await db.shipment.delete({where:{id:item.id}});
+    }
+  });
   it('prevents double assignment and records the delivery lifecycle and proof',async()=>{
     const tenantId=dispatcher.tenantId;
     const suffix=randomUUID();

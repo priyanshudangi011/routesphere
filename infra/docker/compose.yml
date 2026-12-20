@@ -2,6 +2,7 @@ name: routesphere
 services:
   api:
     profiles: ["application"]
+    image: routesphere-api
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile
@@ -15,6 +16,7 @@ services:
       ROUTESPHERE_WEB_ORIGIN: ${ROUTESPHERE_WEB_ORIGIN:-http://localhost:3310}
       ROUTESPHERE_API_HOST: 0.0.0.0
       ROUTESPHERE_OPTIMIZER_URL: http://optimizer:8310
+      ROUTESPHERE_TRACKING_VALIDATION_URL: http://optimizer:8310
     depends_on:
       postgres:
         condition: service_healthy
@@ -27,13 +29,22 @@ services:
       retries: 20
   web:
     profiles: ["application"]
-    build:
-      context: ../..
-      dockerfile: infra/docker/Dockerfile
-      target: web-platform
+    image: routesphere-api
     ports: ["127.0.0.1:${ROUTESPHERE_WEB_HOST_PORT:-3310}:3310"]
     depends_on:
       api:
+        condition: service_healthy
+  worker:
+    profiles: ["application"]
+    image: routesphere-api
+    command: ["./node_modules/.bin/tsx", "apps/api/src/worker.ts"]
+    environment:
+      DATABASE_URL: postgresql://routesphere:${ROUTESPHERE_DB_PASSWORD}@postgres:5432/routesphere?schema=public
+      ROUTESPHERE_REDIS_URL: redis://redis:6379
+    depends_on:
+      api:
+        condition: service_healthy
+      redis:
         condition: service_healthy
   optimizer:
     profiles: ["application"]

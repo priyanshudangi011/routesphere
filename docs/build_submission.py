@@ -50,7 +50,7 @@ story.extend([Spacer(1, 5*mm), para("Chromium capture of the public landing page
               Paragraph('<link href="https://github.com/priyanshudangi011/routesphere" color="#144FE6">GitHub repository</link> &nbsp; | &nbsp; <link href="http://localhost:3311/sign-in#demo" color="#144FE6">Local role picker</link> &nbsp; | &nbsp; <link href="https://spiritual-compute-filed-silence.trycloudflare.com/" color="#144FE6">Temporary HTTPS demo</link>', styles["Copy"]),
               para("Permanent HTTPS and the full published assessment rubric remain pending."), PageBreak()])
 story.extend([para("Implementation and verification", "Heading1"),
-              para("The browser uses a same-origin Next.js proxy to Express. Express authorizes each role and writes tenant-scoped records to PostgreSQL. FastAPI computes estimated routes. GPS projection and outbox entries are committed together."),
+              para("The Next.js workspace uses a same-origin Express API. PostgreSQL stores warehouse checkpoints, shipment state, scoped assistant history and an outbox. FastAPI checks telemetry and estimates routes. BullMQ acknowledges durable outbox records."),
               para("Observed verification", "Heading2")])
 for line in (root / "TEST_RESULTS.md").read_text(encoding="utf-8").splitlines():
     if line.startswith("| ") and not line.startswith(("| ---", "| Check")):
@@ -60,7 +60,7 @@ story.extend([para("Technical viva", "Heading2"),
               para("Why use a vehicle row lock? Serializing writes preserves one latest-position decision for a vehicle and keeps each update atomic with its outbox record."),
               para("How is role access scoped? The API resolves session identity and applies tenant, customer, warehouse or active-assignment predicates before returning data."),
               para("How does route planning work? The optimizer ranks feasible candidates by estimated distance and checks prerequisites, load and service windows after each stop."),
-              para("What does the assistant do? It returns a labelled deterministic answer and cites a shipment visible to the caller."),
+              para("What does the assistant do? It retrieves and cites shipments visible to the caller. A proposed warehouse loading action requires explicit human approval and a new authorization check."),
               PageBreak(), para("Assessment evidence", "Heading1"),
               para("The uploaded project brief lists 15 mandatory assessments in 20 requirements sections. These 15 evidence areas are a working crosswalk. The official LMS rubric is pending.")])
 table = [[para("Area", "Cell"), para("Status", "Cell"), para("Evidence and remaining requirement", "Cell")]]
@@ -77,16 +77,25 @@ story.append(grid)
 
 for first, second in [
     (("public-evaluator","Public evaluator sign-in"),("public-dispatcher","Dispatcher overview on temporary HTTPS")),
-    (("tracking","Fleet GPS tracking"),("route-optimization","Route comparison")),
-    (("shipments","Shipment records"),("assistant","Labelled mock assistant")),
-    (("warehouse","Warehouse operator"),("customer","Customer shipments")),
-    (("fleet-administration","Fleet administration"),("driver-mobile","Driver mobile workspace")),
+    (("workspace-after/tracking","Fleet GPS tracking"),("workspace-after/receiving","Warehouse receiving queue")),
+    (("shipments","Shipment records"),("workspace-after/approved-loading","Approved loading action in saved assistant history")),
 ]:
     story.extend([PageBreak(), para("Chromium evidence", "Heading1")])
     for name, caption in (first, second):
         image(name, 96*mm)
         story.extend([para(caption + "  /  synthetic evaluator data", "Caption"), Spacer(1, 3*mm)])
 
+for key, role in [
+    ("dispatch", "Dispatcher"),
+    ("warehouse", "Warehouse operator"),
+    ("driver", "Driver"),
+    ("customer", "Customer"),
+    ("fleet", "Fleet administrator"),
+]:
+    story.extend([PageBreak(), para(role + " workspace", "Heading1")])
+    for phase in ("before", "after"):
+        image("workspace-" + phase + "/" + key, 98*mm)
+        story.append(para(phase.capitalize() + " redesign  /  Chromium capture", "Caption"))
 
 def footer(canvas, document):
     width, _ = A4

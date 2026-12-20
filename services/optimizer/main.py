@@ -4,6 +4,7 @@ import math
 import sys
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from tracking import router as tracking_router
 
 
 class Point(BaseModel):
@@ -86,6 +87,7 @@ def optimize(plan: Plan) -> dict:
 
 
 app = FastAPI(title="RouteSphere route optimizer", version="0.1.0")
+app.include_router(tracking_router)
 
 
 @app.get("/healthz")

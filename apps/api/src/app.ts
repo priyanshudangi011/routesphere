@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { shipmentInput, statuses, transitions } from '@routesphere/shared';
 import { authRoutes, authorize, HttpError, identity } from './auth.js';
 import { ingestGps } from './gps.js';
+import { workspaceRoutes } from './workspace.js';
 
 export const db=new PrismaClient();
 export const app=express();
@@ -35,6 +36,7 @@ const shipmentRelations={customer:{select:{name:true}},warehouse:{select:{name:t
   driverId:true,vehicleId:true,driver:{select:{name:true}},vehicle:{select:{plate:true,type:true}},endedAt:true,
 }}} as const;
 const active=['ASSIGNED','PICKED_UP','IN_TRANSIT','OUT_FOR_DELIVERY'] as const;
+workspaceRoutes(router,db,shipmentScope);
 const requireShipment=(found:unknown) => {if(!found)throw new HttpError(404,'SHIPMENT_NOT_FOUND','Shipment not found in this workspace.');};
 const asId = (req:Request,key='id') => z.string().min(1).max(100).parse(req.params[key]);
 async function record(tx:Prisma.TransactionClient, tenantId:string, shipmentId:string, actorId:string, state:ShipmentStatus, note?:string){
@@ -49,8 +51,8 @@ router.get('/dashboard',async(_req,res)=>{
     db.shipment.findMany({where:scope,orderBy:{updatedAt:'desc'},take:6,select:{id:true,title:true,trackingNo:true,status:true,updatedAt:true}}),
     db.shipment.count({where:{...scope,dueAt:{lt:new Date()},status:{notIn:['DELIVERED','CANCELLED']}}}),
     db.shipment.findMany({where:{...scope,status:'DELIVERED'},select:{dueAt:true,deliveredAt:true}}),
-    ['DISPATCHER','FLEET_ADMIN'].includes(user.role)?db.vehicle.count({where:{tenantId,available:true,active:null}}):null,
-    ['DISPATCHER','FLEET_ADMIN'].includes(user.role)?db.driver.count({where:{tenantId,available:true}}):null,
+    ['DISPATCHER','FLEET_ADMIN'].includes(user.role)?db.vehicle.count({where:{tenantId,available:true,active:null,OR:[{serviceDueAt:null},{serviceDueAt:{gt:new Date()}}]}}):null,
+    ['DISPATCHER','FLEET_ADMIN'].includes(user.role)?db.driver.count({where:{tenantId,available:true,active:null}}):null,
   ]);
   const byStatus=Object.fromEntries(distribution.map(row=>[row.status,row._count._all]));
   res.json({total:distribution.reduce((n,row)=>n+row._count._all,0),active:active.reduce((n,key)=>n+(byStatus[key]??0),0),
@@ -117,7 +119,7 @@ router.post('/shipments/:id/status',async(req,res)=>{
   const user=identity(res);authorize(user,'DRIVER','WAREHOUSE_OPERATOR','DISPATCHER','FLEET_ADMIN');
   const {status,note}=z.object({status:z.enum(statuses),note:z.string().max(300).optional()}).parse(req.body);
   if(status==='ASSIGNED'||status==='DELIVERED')throw new HttpError(422,'USE_WORKFLOW_ACTION','Use assignment or proof of delivery for that transition.');
-  if(user.role==='WAREHOUSE_OPERATOR'&&status!=='READY_FOR_DISPATCH')throw new HttpError(403,'ROLE_FORBIDDEN','Warehouse operators prepare shipments for dispatch.');
+  if(user.role==='WAREHOUSE_OPERATOR')throw new HttpError(403,'USE_WAREHOUSE_QUEUE','Use the receiving and loading queues to prepare a shipment.');
   if(user.role==='DRIVER'&&!['PICKED_UP','IN_TRANSIT','OUT_FOR_DELIVERY','FAILED_DELIVERY'].includes(status))throw new HttpError(403,'ROLE_FORBIDDEN','Drivers can update assigned delivery progress only.');
   const id=asId(req),tenantId=user.tenantId;
   await db.$transaction(async tx=>{
@@ -161,6 +163,19 @@ router.get('/fleet',async(_req,res)=>{
     maintenance:{take:3,orderBy:{completedAt:'desc'}}},orderBy:{plate:'asc'},take:100});
   res.json({data});
 });
+router.get('/fleet/freshness',async(_req,res)=>{
+  const user=identity(res);
+  const rows=await db.vehicle.findMany({where:vehicleScope(user),take:100,orderBy:{plate:'asc'},select:{position:{select:{eventTime:true}}}});
+  const observations=rows.map(row=>row.position?.eventTime.toISOString()??null);
+  const endpoint=process.env.ROUTESPHERE_OPTIMIZER_URL??'http://127.0.0.1:8310';
+  try{
+    const result=await fetch(new URL('/tracking/freshness',endpoint),{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({observations}),signal:AbortSignal.timeout(2500),
+    });
+    if(!result.ok)throw new Error('Tracking processor unavailable');
+    res.json(await result.json());
+  }catch{throw new HttpError(503,'TRACKING_UNAVAILABLE','Position freshness is temporarily unavailable. Recorded positions are still available.');}
+});
 router.get('/drivers',async(_req,res)=>{
   const user=identity(res);authorize(user,'DISPATCHER','FLEET_ADMIN');
   res.json({data:await db.driver.findMany({where:{tenantId:user.tenantId},include:{active:{select:{id:true}}},orderBy:{name:'asc'},take:100})});
@@ -185,6 +200,17 @@ router.post('/fleet/:id/gps',async(req,res)=>{
   const user=identity(res),id=asId(req);
   const vehicle=await db.vehicle.findFirst({where:{...vehicleScope(user),id},select:{id:true}});
   if(!vehicle)throw new HttpError(404,'VEHICLE_NOT_FOUND','Vehicle not found in this workspace.');
+  const tracking=process.env.ROUTESPHERE_TRACKING_VALIDATION_URL;
+  if(tracking){
+    let result:globalThis.Response;
+    try{
+      result=await fetch(new URL('/tracking/validate',tracking),{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body),signal:AbortSignal.timeout(2500),
+      });
+    }catch{throw new HttpError(503,'TRACKING_UNAVAILABLE','GPS validation is temporarily unavailable. Retry the event with its original ID.');}
+    if(result.status===422)throw new HttpError(422,'GPS_VALIDATION_ERROR','The GPS event failed validation.');
+    if(!result.ok)throw new HttpError(503,'TRACKING_UNAVAILABLE','GPS validation is temporarily unavailable.');
+  }
   res.json(await ingestGps(db,user.tenantId,id,req.body));
 });
 router.post('/route-plans/optimize',async(req,res)=>{

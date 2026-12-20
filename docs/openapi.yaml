@@ -131,5 +131,45 @@ paths:
       summary: "Mock shipment lookup"
       security: [{"bearerAuth":[]}]
       responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/workspace/activity:
+    get:
+      summary: "Get scoped activity, alerts and warehouse counts"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Workspace activity and exception summaries"},"401":{"description":"Authentication required"}}
+  /api/v1/warehouse/queues/{queue}:
+    get:
+      summary: "List shipments in a warehouse queue"
+      security: [{"bearerAuth":[]}]
+      parameters: [{"name":"queue","in":"path","required":true,"schema":{"type":"string","enum":["receiving","loading","outgoing","exceptions"]}},{"name":"page","in":"query","schema":{"type":"integer","minimum":1}}]
+      responses: {"200":{"description":"Paginated queue for assigned warehouse"},"403":{"description":"Warehouse operator role required"}}
+  /api/v1/warehouse/shipments/{id}/{action}:
+    post:
+      summary: "Confirm dock receipt or loading"
+      security: [{"bearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}},{"name":"action","in":"path","required":true,"schema":{"type":"string","enum":["receive","load"]}}]
+      responses: {"204":{"description":"Checkpoint recorded or previously completed"},"403":{"description":"Warehouse operator role required"},"404":{"description":"Shipment outside scope"},"409":{"description":"Shipment is ineligible"}}
+  /api/v1/fleet/freshness:
+    get:
+      summary: "Get freshness distribution for visible vehicles"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Current, stale and absent position counts"},"503":{"description":"Tracking processor is unavailable"}}
+  /api/v1/assistant/history:
+    get:
+      summary: "Get current user's saved assistant turns and authorized citations"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Saved turns"},"401":{"description":"Authentication required"}}
+  /api/v1/assistant/messages:
+    post:
+      summary: "Retrieve authorized shipment records and save an assistant turn"
+      security: [{"bearerAuth":[]}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["question"],"properties":{"question":{"type":"string","minLength":2,"maxLength":350}}}}}}
+      responses: {"201":{"description":"Turn saved"},"422":{"description":"Invalid question"}}
+  /api/v1/assistant/actions/{id}:
+    post:
+      summary: "Approve or decline a pending loading action"
+      security: [{"bearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["decision"],"properties":{"decision":{"type":"string","enum":["approve","decline"]}}}}}}
+      responses: {"204":{"description":"Decision recorded"},"409":{"description":"Already resolved or no longer eligible"}}
 components:
   securitySchemes: {"bearerAuth":{"type":"http","scheme":"bearer","bearerFormat":"JWT"},"refreshCookie":{"type":"apiKey","in":"cookie","name":"routesphere_refresh"}}

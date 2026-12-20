@@ -9,3 +9,7 @@ The five-service Docker stack, encrypted restore and six Chromium journeys passe
 ## Public evaluator entry
 
 The public root now serves the product landing page. The branded evaluator sign-in carries the selected role through access-code validation. The tunnel gates workspace pages and API routes separately from public assets. Shipment lists reflow on small screens and the tracking map refreshes authorized GPS positions every 15 seconds.
+
+## Workspace redesign
+
+The five scoped dashboards now share grouped navigation, shipment search, scoped overdue alerts, an account menu and a persisted display theme. Warehouse receiving and loading use additive PostgreSQL checkpoints. The assistant persists scoped retrieval and citations and requires explicit approval before releasing an eligible shipment. The Redis restart test and FastAPI telemetry tests passed. Model-backed document retrieval and permanent hosting are still open.

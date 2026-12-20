@@ -51,6 +51,7 @@ model User {
   organization Organization @relation(fields:[tenantId], references:[id])
   warehouse    Warehouse? @relation(fields:[tenantId,warehouseId],references:[tenantId,id])
   sessions     Session[]
+  assistantTurns AssistantTurn[]
   driver       Driver?
   customer     Customer?
   @@unique([tenantId,id])
@@ -142,6 +143,8 @@ model Shipment {
   warehouseId String
   dueAt       DateTime
   deliveredAt DateTime?
+  receivedAt  DateTime?
+  loadedAt    DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   organization Organization @relation(fields:[tenantId],references:[id])
@@ -152,6 +155,21 @@ model Shipment {
   proof       DeliveryProof?
   @@unique([tenantId,id])
   @@index([tenantId,status,dueAt])
+  @@index([tenantId,warehouseId,status,receivedAt])
+}
+
+model AssistantTurn {
+  id           String   @id @default(cuid())
+  tenantId     String
+  userId       String
+  question     String
+  answer       String
+  shipmentIds  String[]
+  actionTarget String?
+  actionState  String?
+  createdAt    DateTime @default(now())
+  user         User @relation(fields:[tenantId,userId],references:[tenantId,id],onDelete:Cascade,map:"AssistantTurn_user_fkey")
+  @@index([tenantId,userId,createdAt])
 }
 
 model Assignment {

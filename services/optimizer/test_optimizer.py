@@ -33,3 +33,16 @@ def test_pickup_capacity_and_delivery_windows():
 def test_reject_invalid_input():
     assert client.post("/optimize", json={"start": {"latitude": 100, "longitude": 0}, "stops": []}).status_code == 422
     assert client.post("/optimize", json={"start": START, "stops": [{"id": "a", **START}] * 2}).status_code == 422
+
+
+def test_tracking_validation_and_freshness():
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    payload = {"eventId": "test-event", **START, "eventTime": now.isoformat()}
+    assert client.get("/tracking/readyz").status_code == 200
+    assert client.post("/tracking/validate", json=payload).status_code == 200
+    assert client.post("/tracking/validate", json={**payload, "latitude": 100}).status_code == 422
+    result = client.post("/tracking/freshness", json={
+        "observations": [now.isoformat(), (now - timedelta(minutes=9)).isoformat(), None],
+    })
+    assert result.json() == {"current": 1, "stale": 1, "noPosition": 1}

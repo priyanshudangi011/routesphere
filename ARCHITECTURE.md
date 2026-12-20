@@ -5,17 +5,19 @@ flowchart LR
     Browser[Evaluator browser] --> Next[Next.js workspace]
     Next -->|same-origin API proxy| API[Express API and RBAC]
     API -->|Prisma and scoped transactions| DB[(RouteSphere PostgreSQL)]
-    API -->|validated route request| Opt[FastAPI optimizer]
+    API -->|route estimates and telemetry checks| Opt[FastAPI]
     DB --> Outbox[(Transactional outbox)]
-    Redis[(Redis development container)]
+    Outbox --> Worker[BullMQ relay and worker]
+    Worker <--> Redis[(RouteSphere Redis)]
 ```
 
-The API owns identity checks, dispatch state transitions, GPS ingestion and location projection. PostgreSQL owns durable business state. FastAPI calculates estimated itineraries from supplied points and constraints. The assistant is an explicitly labelled deterministic lookup of authorized shipment records. Redis has an isolated local container. Outbox consumers and Redis-backed event delivery remain pending.
+The API owns identity checks, warehouse and dispatch state transitions, GPS ingestion and location projection. PostgreSQL owns durable business state. FastAPI estimates routes, validates authorized GPS payloads and summarizes freshness. The assistant persists user-scoped turns and references, with deterministic answers and an explicit approval step for warehouse loading. BullMQ uses outbox row IDs as job identities and acknowledges each event at most once in PostgreSQL. Third-party notification delivery remains pending.
 
 ```mermaid
 erDiagram
     ORGANIZATION ||--o{ USER : includes
     USER ||--o{ SESSION : establishes
+    USER ||--o{ ASSISTANT_TURN : saves
     ORGANIZATION ||--o{ SHIPMENT : owns
     CUSTOMER ||--o{ SHIPMENT : orders
     WAREHOUSE ||--o{ SHIPMENT : prepares
