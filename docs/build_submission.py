@@ -47,7 +47,7 @@ story.extend([Spacer(1, 18*mm), para("ORION LMS  /  PROJECT 10", "Tag"), Spacer(
               Spacer(1, 6*mm)])
 image("landing")
 story.extend([Spacer(1, 5*mm), para("Chromium capture of the local landing page.", "Caption"),
-              Paragraph('<link href="https://github.com/priyanshudangi011/routesphere" color="#144FE6">GitHub repository</link> &nbsp; | &nbsp; <link href="http://localhost:3310/sign-in#demo" color="#144FE6">Local role picker</link>', styles["Copy"]),
+              Paragraph('<link href="https://github.com/priyanshudangi011/routesphere" color="#144FE6">GitHub repository</link> &nbsp; | &nbsp; <link href="http://localhost:3311/sign-in#demo" color="#144FE6">Local role picker</link> &nbsp; | &nbsp; <link href="https://herb-shadows-art-additionally.trycloudflare.com/" color="#144FE6">Temporary HTTPS demo</link>', styles["Copy"]),
               para("Permanent HTTPS and the full published assessment rubric remain pending."), PageBreak()])
 story.extend([para("Implementation and verification", "Heading1"),
               para("The browser uses a same-origin Next.js proxy to Express. Express authorizes each role and writes tenant-scoped records to PostgreSQL. FastAPI computes estimated routes. GPS projection and outbox entries are committed together."),
@@ -76,7 +76,7 @@ grid.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#DCE8FF"))
 story.append(grid)
 
 for first, second in [
-    (("role-selection","Evaluator role picker"),("dispatcher","Dispatcher overview")),
+    (("role-selection","Evaluator role picker"),("public-dispatcher","Dispatcher overview on temporary HTTPS")),
     (("tracking","Fleet GPS tracking"),("route-optimization","Route comparison")),
     (("shipments","Shipment records"),("assistant","Labelled mock assistant")),
     (("warehouse","Warehouse operator"),("customer","Customer shipments")),

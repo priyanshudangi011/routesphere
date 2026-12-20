@@ -4,6 +4,7 @@
 .git
 .env
 .env.local
+.routesphere-demo-access
 test-results
 playwright-report
 docs

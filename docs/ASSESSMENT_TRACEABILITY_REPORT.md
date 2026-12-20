@@ -15,7 +15,7 @@ The uploaded brief specifies 15 mandatory assessments and presents requirements 
 | 09 | Logistics integrations | PARTIAL | Offline interactive Leaflet map, local optimizer and deterministic shipment lookup. External map, traffic, notification and provider verification remain pending. |
 | 10 | AI and agentic engineering | PARTIAL | Mock assistant with an authorized record citation and tested cross-tenant exclusion. Real provider, RAG, stateful agents, MCP and approval remain pending. |
 | 11 | Docker infrastructure | PARTIAL | All five application services ran in isolated Compose. Encrypted PostgreSQL restoration passed. Redis job consumption and production monitoring remain pending. |
-| 12 | Git and verification | PARTIAL | GitHub Actions workflow defines database, API, optimizer and browser checks. Independent reviews and hosted result require separate evidence. |
-| 13 | Comprehensive tests and incidents | PARTIAL | Five API tests, three Python tests and six browser tests passed. GPS ordering and session replay drills are recorded. Broader worker and restore incidents remain pending. |
+| 12 | Git and verification | PARTIAL | Hosted GitHub Actions run 50636793991 passed. Independent reviews and governance enforcement remain pending. |
+| 13 | Comprehensive tests and incidents | PARTIAL | Six API tests, three Python tests and six browser tests passed. GPS ordering, session replay and encrypted restore drills are recorded. Worker and provider outage drills remain pending. |
 | 14 | API documentation | PARTIAL | Implemented endpoint inventory and sample Postman requests. Full request and response schema coverage remains pending. |
-| 15 | Deployment and submission | PARTIAL | Local five-role evaluator demo and Chromium captures. Public HTTPS and permanent independent free capacity remain unverified. |
+| 15 | Deployment and submission | PARTIAL | Local five-role evaluator demo, Chromium captures and a verified password-gated temporary HTTPS demo. Permanent independent free capacity remains unverified. |
