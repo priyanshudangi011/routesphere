@@ -8,6 +8,18 @@ const roles=[
   {name:'Fleet administrator',heading:'Fleet command center',fleet:true},
 ];
 
+test('landing and gated evaluator form render with production assets',async({page})=>{
+  await page.setExtraHTTPHeaders({'x-route-evaluator':'locked'});
+  await page.goto('/');
+  await expect(page.locator('.hero')).toHaveCSS('display','grid');
+  await page.getByRole('link',{name:'Live demo'}).first().click();
+  await expect(page.getByRole('heading',{name:'Evaluator sign-in'})).toBeVisible();
+  await expect(page.getByRole('radio')).toHaveCount(5);
+  await expect(page.getByLabel('Access code')).toHaveAttribute('type','password');
+  await expect(page.getByRole('button',{name:'Unlock demo'})).toBeVisible();
+  await expect(page.getByLabel('Password',{exact:true})).toHaveCount(0);
+});
+
 for(const role of roles){
   test(role.name+' sees authorized records and can sign out',async({page})=>{
     await page.goto('/sign-in');

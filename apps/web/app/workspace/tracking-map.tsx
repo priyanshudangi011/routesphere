@@ -7,12 +7,13 @@ export default function TrackingMap({vehicles,selected,onSelect}:{vehicles:Pin[]
   const host=useRef<HTMLDivElement>(null);
   const map=useRef<L.Map|null>(null);
   const layer=useRef<L.LayerGroup|null>(null);
+  const fitted=useRef(false);
   useEffect(()=>{
     if(!host.current)return;
     const instance=L.map(host.current,{minZoom:3,maxZoom:18,scrollWheelZoom:false}).setView([12.95,77.59],11);
     map.current=instance;
     layer.current=L.layerGroup().addTo(instance);
-    return ()=>{instance.remove();map.current=null;layer.current=null;};
+    return ()=>{instance.remove();map.current=null;layer.current=null;fitted.current=false;};
   },[]);
   useEffect(()=>{
     if(!map.current||!layer.current)return;
@@ -27,7 +28,10 @@ export default function TrackingMap({vehicles,selected,onSelect}:{vehicles:Pin[]
       label.textContent=vehicle.plate;
       marker.bindTooltip(label).on('click',()=>onSelect(vehicle.id)).addTo(layer.current);
     }
-    if(bounds.length)map.current.fitBounds(bounds,{padding:[24,24],maxZoom:13});
+    if(bounds.length&&!fitted.current){
+      map.current.fitBounds(bounds,{padding:[24,24],maxZoom:13});
+      fitted.current=true;
+    }
   },[vehicles,selected,onSelect]);
   return <div className="map-shell"><div className="map-canvas" ref={host} aria-label="Map of authorized vehicle GPS positions"/><span className="map-caption">Offline map · Recorded GPS positions</span></div>;
 }

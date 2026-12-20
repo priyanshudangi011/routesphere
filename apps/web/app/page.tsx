@@ -9,12 +9,12 @@ const features=[
 ];
 export default function Home() {
   return <main className="landing">
-    <header className="site-header"><Link href="/" className="brand"><span><Route size={22}/></span>RouteSphere</Link><nav aria-label="Main"><a href="#features">Platform</a><Link href="/sign-in">Sign in</Link><Link href="/sign-in#demo" className="primary small">Try the demo <ArrowRight size={15}/></Link></nav></header>
+    <header className="site-header"><Link href="/" className="brand"><span><Route size={22}/></span>RouteSphere</Link><nav aria-label="Main"><a href="#features">Platform</a><Link href="/sign-in">Sign in</Link><Link href="/sign-in#demo" className="primary small">Live demo <ArrowRight size={15}/></Link></nav></header>
     <section className="hero">
       <div className="hero-copy"><p className="eyebrow"><CircleDot size={15}/> Fleet and shipment operations</p>
         <h1>Keep deliveries<br/>in <em>motion.</em></h1>
         <p>Connect shipment planning, warehouse handoffs, dispatch, and delivery tracking in one operational workspace.</p>
-        <div className="actions"><Link href="/sign-in#demo" className="primary">Explore the workspace <ArrowRight size={17}/></Link><Link href="/sign-in" className="secondary">Sign in to track a shipment</Link></div>
+        <div className="actions"><Link href="/sign-in#demo" className="primary">Live demo <ArrowRight size={17}/></Link><a href="#features" className="secondary">Explore the platform</a></div>
       </div>
       <div className="preview" aria-label="Shipment workflow illustration">
         <div className="preview-head"><span><Route size={18}/> Operations workspace</span><small>WORKFLOW PREVIEW</small></div>

@@ -29,8 +29,8 @@ const date=(value:string)=>new Date(value).toLocaleString();
 const shipmentHref=(id:string)=>'/workspace/shipments?shipment='+encodeURIComponent(id);
 const field=(values:FormData,key:string)=>String(values.get(key)??'');
 const errorText=(error:unknown)=>error instanceof Error?error.message:'The request failed.';
-function useData<T>(path:string,enabled=true){
-  return useQuery({queryKey:[path],queryFn:()=>request<T>(path),enabled,retry:false});
+function useData<T>(path:string,refetchInterval:number|false=false){
+  return useQuery({queryKey:[path],queryFn:()=>request<T>(path),retry:false,refetchInterval});
 }
 function Load({pending,error,children}:{pending:boolean;error:unknown;children:ReactNode}){
   if(pending)return <p role="status" className="panel muted">Loading workspace data…</p>;
@@ -122,17 +122,18 @@ function Shipments({user,dispatch=false}:{user:User;dispatch?:boolean}){
     <section className="panel"><div className="toolbar"><label>Search shipments<input type="search" value={query} onChange={event=>{setPage(1);setQuery(event.target.value);}} placeholder="Tracking number or name"/></label>
       <label>Shipment status<select value={status} onChange={event=>{setPage(1);setStatus(event.target.value);}}><option value="">All statuses</option>{statuses.map(state=><option key={state} value={state}>{human(state)}</option>)}</select></label></div>
       <Load pending={list.isPending} error={list.error}>{list.data&&(list.data.total===0?<p className="muted">No shipments match these filters.</p>:<>
-        <div className="table-wrap"><table><thead><tr><th>Shipment</th><th>Destination</th><th>Status</th><th>Delivery window ends</th></tr></thead><tbody>{list.data.data.map(item=><tr key={item.id}><td><Link href={'/workspace/'+(dispatch?'dispatch':'shipments')+'?shipment='+item.id}><strong>{item.title}</strong><small>{item.trackingNo}</small></Link></td><td>{item.destination}</td><td><Badge state={item.status}/></td><td>{date(item.dueAt)}</td></tr>)}</tbody></table></div>
+        <div className="table-wrap"><table className="shipment-table"><thead><tr><th>Shipment</th><th>Destination</th><th>Status</th><th>Delivery window ends</th></tr></thead><tbody>{list.data.data.map(item=><tr key={item.id}><td><Link href={'/workspace/'+(dispatch?'dispatch':'shipments')+'?shipment='+item.id}><strong>{item.title}</strong><small>{item.trackingNo}</small></Link></td><td data-label="Destination">{item.destination}</td><td data-label="Status"><Badge state={item.status}/></td><td data-label="Delivery window">{date(item.dueAt)}</td></tr>)}</tbody></table></div>
         <div className="toolbar pagination"><button className="secondary" disabled={page<=1} onClick={()=>setPage(page-1)}>Previous</button><span>Page {page} of {Math.ceil(list.data.total/list.data.pageSize)}</span><button className="secondary" disabled={page*list.data.pageSize>=list.data.total} onClick={()=>setPage(page+1)}>Next</button></div>
       </>)}</Load>
     </section>
   </>;
 }
 function FleetView({admin,tracking}:{admin:boolean;tracking:boolean}){
-  const fleet=useData<{data:Fleet[]}>('/fleet');
+  const fleet=useData<{data:Fleet[]}>('/fleet',tracking?15_000:false);
   const [id,setId]=useState('');
   const item=fleet.data?.data.find(x=>x.id===id)??fleet.data?.data[0];
-  return <Load pending={fleet.isPending} error={fleet.error}>
+  return <Load pending={fleet.isPending} error={fleet.data?null:fleet.error}>
+    {tracking&&fleet.data&&<div className="toolbar tracking-toolbar"><p className="muted">{fleet.isError?'Refresh failed. Showing the last available vehicle positions.':'Vehicle positions refresh every 15 seconds while this page is open.'}</p><button className="secondary small" disabled={fleet.isFetching} onClick={()=>void fleet.refetch()}>{fleet.isFetching?'Refreshing…':'Refresh positions'}</button></div>}
     {admin&&!tracking&&<details className="panel"><summary>Register vehicle</summary><ActionForm label="Register vehicle" onSubmit={form=>write('/fleet',{plate:field(form,'plate'),type:field(form,'type'),capacityKg:Number(form.get('weight')),capacityM3:Number(form.get('volume'))})}><div className="field-grid"><label>Plate<input name="plate" minLength={3} required/></label><label>Type<input name="type" minLength={2} required/></label><label>Capacity (kg)<input type="number" name="weight" min="1" required/></label><label>Capacity (m³)<input type="number" name="volume" min="0.01" step="0.01" required/></label></div></ActionForm></details>}
     {!item?<p className="panel muted">No vehicles are assigned to this workspace view.</p>:<section className="panel">
       <label>Vehicle<select value={item.id} onChange={event=>setId(event.target.value)}>{fleet.data?.data.map(row=><option key={row.id} value={row.id}>{row.plate} · {row.type}</option>)}</select></label>
