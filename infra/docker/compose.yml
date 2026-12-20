@@ -1,0 +1,75 @@
+name: routesphere
+services:
+  api:
+    profiles: ["application"]
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      target: web-platform
+    command: ["sh", "-c", "npm run db:migrate && npm run db:seed && exec npm run dev:api"]
+    environment:
+      DATABASE_URL: postgresql://routesphere:${ROUTESPHERE_DB_PASSWORD}@postgres:5432/routesphere?schema=public
+      ROUTESPHERE_JWT_SECRET: ${ROUTESPHERE_JWT_SECRET}
+      ROUTESPHERE_SEED_PASSWORD: ${ROUTESPHERE_SEED_PASSWORD}
+      ROUTESPHERE_DEMO_ENABLED: ${ROUTESPHERE_DEMO_ENABLED:-0}
+      ROUTESPHERE_WEB_ORIGIN: ${ROUTESPHERE_WEB_ORIGIN:-http://localhost:3310}
+      ROUTESPHERE_API_HOST: 0.0.0.0
+      ROUTESPHERE_OPTIMIZER_URL: http://optimizer:8310
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4310/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  web:
+    profiles: ["application"]
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      target: web-platform
+    ports: ["127.0.0.1:${ROUTESPHERE_WEB_HOST_PORT:-3310}:3310"]
+    depends_on:
+      api:
+        condition: service_healthy
+  optimizer:
+    profiles: ["application"]
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      target: optimizer
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: routesphere
+      POSTGRES_USER: routesphere
+      POSTGRES_PASSWORD: ${ROUTESPHERE_DB_PASSWORD:?Set an independent RouteSphere database password}
+    ports: ["127.0.0.1:5440:5432"]
+    volumes: ["routesphere_pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U routesphere -d routesphere"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6390:6379"]
+    volumes: ["routesphere_redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.245.10.0/28
+
+volumes:
+  routesphere_pg:
+  routesphere_redis:

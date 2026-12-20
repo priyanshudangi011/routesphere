@@ -1,0 +1,55 @@
+name: RouteSphere verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: routesphere
+          POSTGRES_USER: routesphere
+          POSTGRES_PASSWORD: routesphere-ci-only
+        ports:
+          - 5440:5432
+        options: >-
+          --health-cmd "pg_isready -U routesphere -d routesphere"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://routesphere:routesphere-ci-only@127.0.0.1:5440/routesphere?schema=public
+      ROUTESPHERE_JWT_SECRET: routesphere-ci-only-signing-secret-do-not-reuse
+      ROUTESPHERE_SEED_PASSWORD: routesphere-ci-only-synthetic-password
+      ROUTESPHERE_DEMO_ENABLED: '1'
+      ROUTESPHERE_WEB_ORIGIN: http://localhost:3310
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: npm ci
+      - run: npm run db:generate && npm run db:migrate && npm run db:seed
+      - run: npm test && npm run build
+      - run: python -m pip install -r services/optimizer/requirements.txt pytest httpx
+      - run: python -m pytest -q services/optimizer
+      - run: npx playwright install --with-deps chromium
+      - name: Verify browser journeys
+        run: |
+          npm run dev:api > /tmp/routesphere-api.log 2>&1 &
+          npm run start -w @routesphere/web > /tmp/routesphere-web.log 2>&1 &
+          python -m uvicorn main:app --app-dir services/optimizer --host 127.0.0.1 --port 8310 > /tmp/routesphere-optimizer.log 2>&1 &
+          trap 'cat /tmp/routesphere-api.log /tmp/routesphere-web.log /tmp/routesphere-optimizer.log' EXIT
+          curl --retry 25 --retry-connrefused --retry-delay 1 -fsS http://localhost:3310/ > /dev/null
+          curl --retry 25 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4310/readyz
+          curl --retry 25 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8310/healthz
+          npx playwright test

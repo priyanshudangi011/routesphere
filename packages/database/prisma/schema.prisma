@@ -1,0 +1,248 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DISPATCHER
+  DRIVER
+  WAREHOUSE_OPERATOR
+  CUSTOMER
+  FLEET_ADMIN
+}
+
+enum ShipmentStatus {
+  CREATED
+  READY_FOR_DISPATCH
+  ASSIGNED
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED_DELIVERY
+  CANCELLED
+}
+
+model Organization {
+  id        String @id @default(cuid())
+  slug      String @unique
+  name      String
+  synthetic Boolean @default(false)
+  users     User[]
+  shipments Shipment[]
+  vehicles  Vehicle[]
+  drivers   Driver[]
+  customers Customer[]
+  warehouses Warehouse[]
+}
+
+model User {
+  id           String @id @default(cuid())
+  tenantId     String
+  email        String @unique
+  name         String
+  passwordHash String
+  role         Role
+  warehouseId  String?
+  organization Organization @relation(fields:[tenantId], references:[id])
+  warehouse    Warehouse? @relation(fields:[tenantId,warehouseId],references:[tenantId,id])
+  sessions     Session[]
+  driver       Driver?
+  customer     Customer?
+  @@unique([tenantId,id])
+}
+
+model Session {
+  id           String @id @default(cuid())
+  userId       String
+  tokenHash    String @unique
+  familyId     String
+  expiresAt    DateTime
+  usedAt       DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime @default(now())
+  user         User @relation(fields:[userId],references:[id])
+  @@index([familyId])
+}
+
+model Customer {
+  id           String @id @default(cuid())
+  tenantId     String
+  name         String
+  userId       String? @unique
+  organization Organization @relation(fields:[tenantId],references:[id])
+  user         User? @relation(fields:[tenantId,userId],references:[tenantId,id])
+  shipments    Shipment[]
+  @@unique([tenantId,id])
+  @@unique([tenantId,userId])
+}
+
+model Warehouse {
+  id           String @id @default(cuid())
+  tenantId     String
+  name         String
+  location     String
+  organization Organization @relation(fields:[tenantId],references:[id])
+  users        User[]
+  shipments    Shipment[]
+  @@unique([tenantId,id])
+  @@unique([tenantId,name])
+}
+
+model Driver {
+  id           String @id @default(cuid())
+  tenantId     String
+  name         String
+  userId       String? @unique
+  available    Boolean @default(true)
+  organization Organization @relation(fields:[tenantId],references:[id])
+  user         User? @relation(fields:[tenantId,userId],references:[tenantId,id])
+  assignments  Assignment[]
+  active       Assignment? @relation("ActiveDriver")
+  @@unique([tenantId,id])
+  @@unique([tenantId,userId])
+}
+
+model Vehicle {
+  id            String @id @default(cuid())
+  tenantId      String
+  plate         String
+  type          String
+  capacityKg    Decimal @db.Decimal(9,2)
+  capacityM3    Decimal @db.Decimal(7,2)
+  odometerKm    Int @default(0)
+  available     Boolean @default(true)
+  serviceDueAt  DateTime?
+  organization  Organization @relation(fields:[tenantId],references:[id])
+  assignments   Assignment[]
+  active        Assignment? @relation("ActiveVehicle")
+  gps           GpsEvent[]
+  position      Position?
+  maintenance   Maintenance[]
+  @@unique([tenantId,id])
+  @@unique([tenantId,plate])
+}
+
+model Shipment {
+  id          String @id @default(cuid())
+  tenantId    String
+  trackingNo  String @unique
+  title       String
+  pickup      String
+  destination String
+  weightKg    Decimal @db.Decimal(9,2)
+  volumeM3    Decimal @db.Decimal(7,2)
+  priority    String
+  status      ShipmentStatus @default(CREATED)
+  customerId  String
+  warehouseId String
+  dueAt       DateTime
+  deliveredAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  organization Organization @relation(fields:[tenantId],references:[id])
+  customer    Customer @relation(fields:[tenantId,customerId],references:[tenantId,id])
+  warehouse   Warehouse @relation(fields:[tenantId,warehouseId],references:[tenantId,id])
+  assignment  Assignment?
+  history     StatusEvent[]
+  proof       DeliveryProof?
+  @@unique([tenantId,id])
+  @@index([tenantId,status,dueAt])
+}
+
+model Assignment {
+  id              String @id @default(cuid())
+  tenantId        String
+  shipmentId      String @unique
+  driverId        String
+  vehicleId       String
+  activeDriverId  String? @unique
+  activeVehicleId String? @unique
+  startedAt       DateTime @default(now())
+  endedAt         DateTime?
+  shipment        Shipment @relation(fields:[tenantId,shipmentId],references:[tenantId,id])
+  driver          Driver @relation(fields:[tenantId,driverId],references:[tenantId,id])
+  vehicle         Vehicle @relation(fields:[tenantId,vehicleId],references:[tenantId,id])
+  activeDriver    Driver? @relation("ActiveDriver",fields:[tenantId,activeDriverId],references:[tenantId,id])
+  activeVehicle   Vehicle? @relation("ActiveVehicle",fields:[tenantId,activeVehicleId],references:[tenantId,id])
+  @@unique([tenantId,shipmentId])
+  @@unique([tenantId,activeDriverId])
+  @@unique([tenantId,activeVehicleId])
+  @@index([tenantId,driverId])
+}
+
+model GpsEvent {
+  id         String @id @default(cuid())
+  tenantId   String
+  vehicleId  String
+  eventId    String
+  latitude   Float
+  longitude  Float
+  eventTime  DateTime
+  ingestedAt DateTime @default(now())
+  vehicle    Vehicle @relation(fields:[tenantId,vehicleId],references:[tenantId,id])
+  @@unique([tenantId,vehicleId,eventId])
+  @@index([tenantId,vehicleId,eventTime])
+}
+
+model Position {
+  vehicleId String @id
+  tenantId  String
+  eventId   String
+  latitude  Float
+  longitude Float
+  eventTime DateTime
+  vehicle   Vehicle @relation(fields:[tenantId,vehicleId],references:[tenantId,id])
+  @@unique([tenantId,vehicleId])
+}
+
+model StatusEvent {
+  id         String @id @default(cuid())
+  tenantId   String
+  shipmentId String
+  actorId    String
+  state      ShipmentStatus
+  note       String?
+  createdAt  DateTime @default(now())
+  shipment   Shipment @relation(fields:[tenantId,shipmentId],references:[tenantId,id])
+  @@index([tenantId,shipmentId,createdAt])
+}
+
+model DeliveryProof {
+  id         String @id @default(cuid())
+  tenantId   String
+  shipmentId String @unique
+  recipient  String
+  mimeType   String
+  filename   String
+  content    Bytes
+  createdAt  DateTime @default(now())
+  shipment   Shipment @relation(fields:[tenantId,shipmentId],references:[tenantId,id])
+  @@unique([tenantId,shipmentId])
+}
+
+model Maintenance {
+  id          String @id @default(cuid())
+  tenantId    String
+  vehicleId   String
+  description String
+  completedAt DateTime @default(now())
+  vehicle     Vehicle @relation(fields:[tenantId,vehicleId],references:[tenantId,id])
+  @@index([tenantId,vehicleId,completedAt])
+}
+
+model Outbox {
+  id           String @id @default(cuid())
+  tenantId     String
+  type         String
+  resourceId   String
+  payload      Json
+  createdAt    DateTime @default(now())
+  dispatchedAt DateTime?
+  @@index([dispatchedAt,createdAt])
+  @@index([tenantId,createdAt])
+}

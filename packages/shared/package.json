@@ -1,0 +1,1 @@
+{"name":"@routesphere/shared","private":true,"type":"module","exports":"./src/logistics.ts","dependencies":{"zod":"^4.6.7"}}

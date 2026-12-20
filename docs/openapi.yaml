@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  title: RouteSphere API
+  version: 0.1.0
+servers:
+  - url: http://127.0.0.1:4310
+paths:
+  /healthz:
+    get:
+      summary: "Liveness"
+      security: []
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /readyz:
+    get:
+      summary: "PostgreSQL readiness"
+      security: []
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/auth/login:
+    post:
+      summary: "Password sign-in"
+      security: []
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/auth/demo:
+    post:
+      summary: "Synthetic evaluator sign-in"
+      security: []
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/auth/refresh:
+    post:
+      summary: "Rotate refresh cookie"
+      security: [{"refreshCookie":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"Origin","in":"header","required":true,"schema":{"type":"string"}}]
+  /api/v1/auth/logout:
+    post:
+      summary: "Revoke session family"
+      security: [{"refreshCookie":[]}]
+      responses: {"204":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"Origin","in":"header","required":true,"schema":{"type":"string"}}]
+  /api/v1/auth/me:
+    get:
+      summary: "Current user"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/dashboard:
+    get:
+      summary: "Role-scoped metrics"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/shipments:
+    get:
+      summary: "List visible shipments"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+    post:
+      summary: "Create shipment"
+      security: [{"bearerAuth":[]}]
+      responses: {"201":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/shipments/{id}:
+    get:
+      summary: "Shipment and timeline"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+    patch:
+      summary: "Edit shipment before dispatch"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+  /api/v1/shipments/{id}/assignment:
+    post:
+      summary: "Assign driver and vehicle"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+  /api/v1/shipments/{id}/status:
+    post:
+      summary: "Transition shipment"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+  /api/v1/shipments/{id}/proof:
+    post:
+      summary: "Submit delivery proof"
+      security: [{"bearerAuth":[]}]
+      responses: {"201":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+    get:
+      summary: "Download proof attachment"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+  /api/v1/directory:
+    get:
+      summary: "Customer and warehouse directory"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/fleet:
+    get:
+      summary: "List authorized vehicles"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+    post:
+      summary: "Register vehicle"
+      security: [{"bearerAuth":[]}]
+      responses: {"201":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/fleet/{id}/maintenance:
+    post:
+      summary: "Record maintenance"
+      security: [{"bearerAuth":[]}]
+      responses: {"201":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+  /api/v1/fleet/{id}/gps:
+    post:
+      summary: "Ingest GPS event"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+  /api/v1/drivers:
+    get:
+      summary: "List drivers"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/route-plans/optimize:
+    post:
+      summary: "Estimate and compare routes"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+  /api/v1/assistant:
+    post:
+      summary: "Mock shipment lookup"
+      security: [{"bearerAuth":[]}]
+      responses: {"200":{"description":"Success"},"default":{"description":"Validation, authorization, availability or conflict error"}}
+components:
+  securitySchemes: {"bearerAuth":{"type":"http","scheme":"bearer","bearerFormat":"JWT"},"refreshCookie":{"type":"apiKey","in":"cookie","name":"routesphere_refresh"}}
